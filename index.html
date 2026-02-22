@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="age-gate-active">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://maps.googleapis.com; style-src 'self' 'unsafe-inline' data: https://fonts.googleapis.com; img-src 'self' data: https://images.unsplash.com https://maps.googleapis.com https://maps.gstatic.com https://*.googleapis.com https://*.gstatic.com; connect-src 'self' https://maps.googleapis.com https://api.unsplash.com; font-src 'self' https://fonts.gstatic.com; frame-src https://www.google.com; base-uri 'self'; form-action 'self'; frame-ancestors 'none';">
+  <title>酒水叫貨平台</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Georgia', 'Noto Serif TC', serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 35%, #0f172a 70%, #1a2642 100%);
+      background-attachment: fixed;
+      color: #e8d4a8;
+      min-height: 100vh;
+      line-height: 1.6;
+      position: relative;
+    }
+
+    /* 年齡驗證期間：鎖定捲動，防止偷看內容 */
+    body.age-gate-active {
+      overflow: hidden !important;
+      position: fixed !important;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    html.age-gate-active {
+      overflow: hidden !important;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: 
+        radial-gradient(ellipse at 20% 20%, rgba(59, 130, 246, 0.06) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(30, 64, 175, 0.08) 0%, transparent 50%),
+        url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* 年齡驗證遮罩 - 深藍磨砂風格 */
+    #age-verify-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.97) 0%, rgba(30, 41, 59, 0.98) 50%, rgba(15, 23, 42, 0.97) 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      transition: opacity 0.5s ease;
+      box-shadow: inset 0 0 100px rgba(59, 130, 246, 0.03);
+    }
+
+    #age-verify-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+
+    #age-verify-overlay:not(.hidden) {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    .age-verify-modal {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 100%);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 16px;
+      padding: 48px 56px;
+      text-align: center;
+      max-width: 440px;
+      box-shadow: 
+        0 25px 80px rgba(0, 0, 0, 0.5),
+        0 0 0 1px rgba(255, 255, 255, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    .age-verify-modal h2 {
+      color: #f1f5f9;
+      font-size: 1.5rem;
+      margin-bottom: 16px;
+      font-weight: 500;
+    }
+
+    .age-verify-modal p {
+      color: #94a3b8;
+      margin-bottom: 12px;
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .age-verify-modal .legal-notice {
+      color: #64748b;
+      font-size: 0.85rem;
+      margin-bottom: 20px;
+      padding: 12px 16px;
+      background: rgba(241, 245, 249, 0.05);
+      border-radius: 8px;
+      border-left: 3px solid #3b82f6;
+    }
+
+    .age-verify-dob {
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .age-verify-dob label {
+      display: block;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      margin-bottom: 8px;
+    }
+
+    .age-verify-dob input {
+      width: 100%;
+      padding: 12px 16px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 8px;
+      color: #e8d4a8;
+      font-size: 1rem;
+      font-family: inherit;
+    }
+
+    .age-verify-dob input:focus {
+      outline: none;
+      border-color: #c9a227;
+    }
+
+    .age-verify-checkbox {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 24px;
+      text-align: left;
+    }
+
+    .age-verify-checkbox input {
+      margin-top: 4px;
+      width: 18px;
+      height: 18px;
+      accent-color: #c9a227;
+      cursor: pointer;
+    }
+
+    .age-verify-checkbox label {
+      color: #94a3b8;
+      font-size: 0.9rem;
+      line-height: 1.5;
+      cursor: pointer;
+    }
+
+    .age-verify-error {
+      display: none;
+      padding: 12px 16px;
+      background: rgba(185, 28, 28, 0.2);
+      border: 1px solid rgba(185, 28, 28, 0.5);
+      border-radius: 8px;
+      color: #fca5a5;
+      font-size: 0.9rem;
+      margin-bottom: 20px;
+      text-align: left;
+    }
+
+    .age-verify-error.show {
+      display: block;
+    }
+
+    .age-verify-under18 {
+      display: none;
+      padding: 16px;
+      background: rgba(185, 28, 28, 0.15);
+      border: 1px solid rgba(185, 28, 28, 0.4);
+      border-radius: 8px;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .age-verify-under18.show {
+      display: block;
+    }
+
+    .age-verify-under18 p {
+      color: #fca5a5;
+      font-size: 0.95rem;
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .age-btn-retry {
+      background: rgba(255, 255, 255, 0.1) !important;
+      color: #e8d4a8 !important;
+      border: 1px solid rgba(201, 162, 39, 0.5) !important;
+    }
+
+    .age-verify-btns {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .age-btn {
+      padding: 14px 32px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 600;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .age-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .age-btn-yes {
+      background: linear-gradient(180deg, #c9a227 0%, #a8860e 100%);
+      color: #1a1a1a;
+    }
+
+    .age-btn-no {
+      background: #3a3a3a;
+      color: #e8d4a8;
+      border: 1px solid #666;
+    }
+
+    /* 購物車圖示按鈕 */
+    .cart-trigger {
+      position: fixed;
+      top: 24px;
+      right: 24px;
+      width: 52px;
+      height: 52px;
+      background: linear-gradient(135deg, #c9a227 0%, #a8860e 100%);
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      z-index: 1001;
+      box-shadow: 0 4px 20px rgba(201, 162, 39, 0.4);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .cart-trigger:hover {
+      transform: scale(1.05);
+      box-shadow: 0 6px 24px rgba(201, 162, 39, 0.5);
+    }
+
+    .cart-trigger .cart-count {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 22px;
+      height: 22px;
+      background: #b71c1c;
+      color: white;
+      font-size: 0.75rem;
+      font-weight: 700;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+      opacity: 0;
+      transform: scale(0.8);
+      transition: opacity 0.3s, transform 0.3s;
+    }
+
+    .cart-trigger .cart-count.show {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* 購物車側邊欄 */
+    .cart-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      z-index: 1100;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s, visibility 0.3s;
+    }
+
+    .cart-overlay.show {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .cart-sidebar {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: 100%;
+      max-width: 400px;
+      height: 100%;
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      box-shadow: -8px 0 40px rgba(0, 0, 0, 0.5);
+      z-index: 1101;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.35s ease;
+    }
+
+    .cart-overlay.show .cart-sidebar {
+      transform: translateX(0);
+    }
+
+    .cart-sidebar-header {
+      padding: 24px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .cart-sidebar-header h2 {
+      font-size: 1.25rem;
+      color: #e8d4a8;
+      font-weight: 500;
+    }
+
+    .cart-close {
+      width: 40px;
+      height: 40px;
+      background: rgba(255, 255, 255, 0.08);
+      border: none;
+      border-radius: 8px;
+      color: #94a3b8;
+      font-size: 1.2rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .cart-close:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .cart-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+    }
+
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+    }
+
+    .cart-item-info h4 {
+      font-size: 1rem;
+      color: #e8d4a8;
+      font-weight: 500;
+    }
+
+    .cart-item-info .qty-price {
+      font-size: 0.9rem;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+
+    .cart-item-subtotal {
+      font-size: 1.1rem;
+      color: #c9a227;
+      font-weight: 600;
+    }
+
+    .cart-empty {
+      text-align: center;
+      padding: 48px 24px;
+      color: #64748b;
+    }
+
+    .cart-sidebar-footer {
+      padding: 24px;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .cart-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      font-size: 1.25rem;
+    }
+
+    .cart-total span:last-child {
+      color: #c9a227;
+      font-weight: 700;
+    }
+
+    .cart-submit {
+      width: 100%;
+      padding: 16px;
+      background: linear-gradient(135deg, #c9a227 0%, #a8860e 100%);
+      border: none;
+      border-radius: 10px;
+      color: #1a1a1a;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .cart-submit:hover:not(:disabled) {
+      transform: scale(1.02);
+      box-shadow: 0 4px 20px rgba(201, 162, 39, 0.4);
+    }
+
+    .cart-submit:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* 訂單進度動畫 - 美化蓋板 */
+    .order-progress-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(15, 23, 42, 0.97);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1200;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.4s, visibility 0.4s;
+    }
+
+    .order-progress-overlay.show {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .order-progress-modal {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.98) 0%, rgba(15, 23, 42, 0.99) 100%);
+      border: 1px solid rgba(201, 162, 39, 0.35);
+      border-radius: 20px;
+      padding: 48px 48px 56px;
+      max-width: 460px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 25px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+      transform: scale(0.9) translateY(20px);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .order-progress-overlay.show .order-progress-modal {
+      transform: scale(1) translateY(0);
+    }
+
+    .order-progress-modal h3 {
+      color: #e8d4a8;
+      font-size: 1.35rem;
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+
+    .order-progress-modal .order-id {
+      color: #64748b;
+      font-size: 0.85rem;
+      margin-bottom: 36px;
+    }
+
+    .order-progress-steps {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+    }
+
+    .progress-step {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      flex: 1;
+    }
+
+    .progress-step-dot {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.2);
+      color: #64748b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.95rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+      transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .progress-step-dot.active {
+      background: linear-gradient(135deg, #c9a227 0%, #a8860e 100%);
+      color: #1a1a1a;
+      box-shadow: 0 0 24px rgba(201, 162, 39, 0.45);
+      transform: scale(1.1);
+    }
+
+    .progress-step-dot.done {
+      background: #22c55e;
+      color: white;
+    }
+
+    .progress-step-dot.done {
+      font-size: 0;
+    }
+
+    .progress-step-dot.done::after {
+      content: '✓';
+      font-size: 1.2rem;
+    }
+
+    .progress-step-label {
+      font-size: 0.75rem;
+      color: #94a3b8;
+      max-width: 70px;
+      line-height: 1.3;
+    }
+
+    .progress-step-label.active {
+      color: #c9a227;
+      font-weight: 600;
+    }
+
+    .progress-step-label.done {
+      color: #22c55e;
+    }
+
+    .progress-bar-track {
+      position: absolute;
+      top: 19px;
+      left: 5%;
+      right: 5%;
+      height: 4px;
+      background: rgba(148, 163, 184, 0.2);
+      border-radius: 2px;
+      z-index: 0;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #c9a227, #22c55e);
+      border-radius: 2px;
+      width: 0%;
+      transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .order-progress-steps-wrap {
+      position: relative;
+      padding: 0 8px 16px;
+    }
+
+    .order-progress-steps .progress-step {
+      position: relative;
+      z-index: 1;
+    }
+
+    .order-progress-complete {
+      display: none;
+      padding-top: 24px;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+      margin-top: 8px;
+    }
+
+    .order-progress-complete.show {
+      display: block;
+      animation: fadeIn 0.5s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .order-progress-complete .complete-icon {
+      font-size: 3rem;
+      margin-bottom: 12px;
+    }
+
+    .order-progress-complete .complete-text {
+      color: #22c55e;
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+
+    /* 導航欄：搜尋 + 價格篩選 */
+    .nav-bar {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      padding: 20px 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .nav-bar-inner {
+      max-width: 1000px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .search-wrap {
+      flex: 1;
+      min-width: 200px;
+      position: relative;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 14px 20px 14px 48px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(201, 162, 39, 0.35);
+      border-radius: 10px;
+      color: #e8d4a8;
+      font-size: 1rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.3s, box-shadow 0.3s;
+      box-shadow: 0 0 12px rgba(201, 162, 39, 0.08);
+    }
+
+    .search-input::placeholder {
+      color: #64748b;
+    }
+
+    .search-input:hover {
+      border-color: rgba(201, 162, 39, 0.55);
+      box-shadow: 0 0 16px rgba(201, 162, 39, 0.12);
+    }
+
+    .search-input:focus {
+      border-color: #c9a227;
+      box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.25), 0 0 24px rgba(201, 162, 39, 0.2);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #94a3b8;
+      font-size: 1.1rem;
+      pointer-events: none;
+    }
+
+    .price-filter-wrap {
+      flex-shrink: 0;
+    }
+
+    .price-filter-wrap label {
+      color: #94a3b8;
+      font-size: 0.9rem;
+      margin-right: 8px;
+    }
+
+    .price-select {
+      padding: 14px 36px 14px 16px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(201, 162, 39, 0.35);
+      border-radius: 10px;
+      color: #e8d4a8;
+      font-size: 1rem;
+      font-family: inherit;
+      cursor: pointer;
+      outline: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      transition: border-color 0.3s, box-shadow 0.3s;
+      box-shadow: 0 0 12px rgba(201, 162, 39, 0.08);
+    }
+
+    .price-select:hover,
+    .price-select:focus {
+      border-color: rgba(201, 162, 39, 0.6);
+      box-shadow: 0 0 16px rgba(201, 162, 39, 0.12);
+    }
+
+    .product-card.hidden-by-filter {
+      display: none;
+    }
+
+    /* 查無此酒 */
+    .no-results {
+      display: none;
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 64px 24px;
+      color: #94a3b8;
+    }
+
+    .no-results.show {
+      display: block;
+    }
+
+    .no-results-icon {
+      font-size: 4rem;
+      margin-bottom: 16px;
+      opacity: 0.6;
+    }
+
+    .no-results h3 {
+      font-size: 1.5rem;
+      color: #e8d4a8;
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+
+    .no-results p {
+      font-size: 0.95rem;
+      color: #64748b;
+    }
+
+    /* 跑馬燈 */
+    .delivery-marquee {
+      background: linear-gradient(90deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
+      backdrop-filter: blur(8px);
+      color: #c9a227;
+      padding: 12px 0;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      overflow: hidden;
+      white-space: nowrap;
+    }
+
+    .delivery-marquee span {
+      display: inline-block;
+      padding-left: 100%;
+      animation: marquee 20s linear infinite;
+      font-size: 0.95rem;
+      letter-spacing: 0.05em;
+    }
+
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    /* 主內容區 */
+    .main-content {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 48px 24px 120px;
+      position: relative;
+      z-index: 1;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 48px;
+      padding: 32px 0;
+    }
+
+    header h1 {
+      font-size: 2.5rem;
+      color: #e8d4a8;
+      font-weight: 400;
+      letter-spacing: 0.2em;
+      text-shadow: 0 2px 20px rgba(201, 162, 39, 0.3);
+    }
+
+    header p {
+      color: #9a8c6b;
+      margin-top: 12px;
+      font-size: 0.95rem;
+    }
+
+    /* 商品區 */
+    .products {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 32px;
+      margin-bottom: 64px;
+    }
+
+    .product-card {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.8) 100%);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: 12px;
+      padding: 0;
+      text-align: center;
+      overflow: hidden;
+      transition: transform 0.3s, box-shadow 0.3s, border-color 0.3s;
+    }
+
+    .product-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4), 0 0 30px rgba(201, 162, 39, 0.08);
+      border-color: rgba(148, 163, 184, 0.3);
+    }
+
+    .product-image {
+      width: 100%;
+      height: 200px;
+      object-fit: cover;
+      object-position: center;
+      background: rgba(15, 23, 42, 0.5);
+    }
+
+    .product-card .card-body {
+      padding: 24px 28px 28px;
+    }
+
+    .product-card h3 {
+      color: #e8d4a8;
+      font-size: 1.25rem;
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+
+    .product-card .price {
+      color: #c9a227;
+      font-size: 1.5rem;
+      margin-bottom: 20px;
+      font-weight: 600;
+    }
+
+    .product-card .card-body .add-to-cart {
+      margin-top: 4px;
+    }
+
+    .add-to-cart {
+      width: 100%;
+      padding: 14px 24px;
+      background: linear-gradient(180deg, #c9a227 0%, #a8860e 100%);
+      color: #1a1a1a;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-family: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .add-to-cart:hover {
+      transform: scale(1.02);
+      box-shadow: 0 4px 20px rgba(201, 162, 39, 0.4);
+    }
+
+    .add-to-cart:active {
+      transform: scale(0.98);
+    }
+
+    .add-to-cart.added {
+      background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+      color: white;
+      box-shadow: 0 4px 15px rgba(34, 197, 94, 0.4);
+    }
+
+    /* 購物車提示 */
+    .cart-toast {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%) translateY(100px);
+      background: #c9a227;
+      color: #1a1a1a;
+      padding: 14px 28px;
+      border-radius: 8px;
+      font-weight: 600;
+      opacity: 0;
+      transition: transform 0.4s, opacity 0.4s;
+      z-index: 1000;
+    }
+
+    .cart-toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* 動態地圖區塊 */
+    .delivery-map-section {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 32px 24px 48px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .delivery-map-card {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.9) 100%);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+
+    .delivery-map-header {
+      padding: 20px 24px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .delivery-map-header .status-dot {
+      width: 10px;
+      height: 10px;
+      background: #22c55e;
+      border-radius: 50%;
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.5); }
+      50% { opacity: 0.8; }
+      70% { box-shadow: 0 0 0 8px rgba(34, 197, 94, 0); }
+    }
+
+    .delivery-map-header h3 {
+      color: #e8d4a8;
+      font-size: 1.1rem;
+      font-weight: 500;
+    }
+
+    .delivery-map-canvas {
+      height: 220px;
+      background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 50%, #1a2642 100%);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .map-roads {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.15) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.15) 1px, transparent 1px);
+      background-size: 40px 40px;
+    }
+
+    .map-route-line {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, rgba(201, 162, 39, 0.5), rgba(201, 162, 39, 0.8), rgba(201, 162, 39, 0.5), transparent);
+      transform: translateY(-50%);
+    }
+
+    .map-marker {
+      position: absolute;
+      width: 48px;
+      height: 48px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 2px solid #c9a227;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      bottom: 30px;
+      right: 40px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .map-delivery-icon {
+      position: absolute;
+      width: 44px;
+      height: 44px;
+      background: linear-gradient(135deg, #c9a227 0%, #a8860e 100%);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.4rem;
+      bottom: 32px;
+      left: 60px;
+      box-shadow: 0 4px 20px rgba(201, 162, 39, 0.4);
+      animation: delivery-move 4s ease-in-out infinite;
+    }
+
+    @keyframes delivery-move {
+      0%, 100% { left: 60px; transform: scale(1); }
+      50% { left: 50%; transform: translateX(-50%) scale(1.05); }
+    }
+
+    .delivery-map-status {
+      padding: 16px 24px;
+      background: rgba(34, 197, 94, 0.1);
+      border-top: 1px solid rgba(34, 197, 94, 0.2);
+      color: #4ade80;
+      font-size: 0.95rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* 法規警語 */
+    .legal-warning {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      background: #b71c1c;
+      color: white;
+      text-align: center;
+      padding: 20px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.3);
+    }
+  </style>
+</head>
+<body class="age-gate-active">
+  <!-- 年齡驗證視窗 -->
+  <div id="age-verify-overlay">
+    <div class="age-verify-modal">
+      <h2>年齡驗證</h2>
+      <p>根據法規，本平台僅供法定飲酒年齡以上之成年人使用</p>
+      <p class="legal-notice">本網站遵守相關法規，未成年請勿飲酒</p>
+
+      <div class="age-verify-dob">
+        <label for="dob-input">請輸入出生年月日</label>
+        <input type="date" id="dob-input" max="" required>
+      </div>
+
+      <div class="age-verify-checkbox">
+        <input type="checkbox" id="age-legal-check">
+        <label for="age-legal-check">我同意遵守酒後不開車之法規，並願意在收貨時出示證件。</label>
+      </div>
+
+      <div class="age-verify-error" id="age-verify-error"></div>
+      <div class="age-verify-under18" id="age-verify-under18">
+        <p>抱歉，您尚未成年。如果您是輸入錯誤，請點擊下方按鈕重新驗證</p>
+        <button class="age-btn age-btn-retry" id="age-retry-btn" type="button">重新輸入</button>
+      </div>
+
+      <div class="age-verify-btns">
+        <button class="age-btn age-btn-yes" id="age-yes">確認進入</button>
+        <button class="age-btn age-btn-no" id="age-no">否，我未滿 18 歲</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 購物車圖示 -->
+  <button class="cart-trigger" id="cart-trigger" type="button" aria-label="開啟購物車">
+    🛒
+    <span class="cart-count" id="cart-count"></span>
+  </button>
+
+  <!-- 購物車側邊欄 -->
+  <div class="cart-overlay" id="cart-overlay">
+    <div class="cart-sidebar">
+      <div class="cart-sidebar-header">
+        <h2>購物車</h2>
+        <button class="cart-close" id="cart-close" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="cart-list" id="cart-list"></div>
+      <div class="cart-sidebar-footer">
+        <div class="cart-total">
+          <span>總金額</span>
+          <span id="cart-total-amount">$0</span>
+        </div>
+        <button class="cart-submit" id="cart-submit" type="button" disabled>送出訂單</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 訂單進度動畫蓋板 -->
+  <div class="order-progress-overlay" id="order-progress-overlay">
+    <div class="order-progress-modal">
+      <h3>訂單處理中</h3>
+      <p class="order-id" id="order-id-display">訂單編號 #——</p>
+      <div class="order-progress-steps-wrap">
+        <div class="progress-bar-track"><div class="progress-bar-fill" id="progress-bar-fill"></div></div>
+        <div class="order-progress-steps">
+          <div class="progress-step" data-step="0">
+            <div class="progress-step-dot">1</div>
+            <span class="progress-step-label">訂單已受理</span>
+          </div>
+          <div class="progress-step" data-step="1">
+            <div class="progress-step-dot">2</div>
+            <span class="progress-step-label">正在分揀</span>
+          </div>
+          <div class="progress-step" data-step="2">
+            <div class="progress-step-dot">3</div>
+            <span class="progress-step-label">尋找外送員</span>
+          </div>
+          <div class="progress-step" data-step="3">
+            <div class="progress-step-dot">4</div>
+            <span class="progress-step-label">前往酒專</span>
+          </div>
+        </div>
+      </div>
+      <div class="order-progress-complete" id="order-progress-complete">
+        <div class="complete-icon">✅</div>
+        <div class="complete-text">訂單已送出，外送員正前往酒專中</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 外送狀態跑馬燈 -->
+  <div class="delivery-marquee">
+    <span>目前平均配送時間：25 分鐘　｜　目前平均配送時間：25 分鐘　｜　目前平均配送時間：25 分鐘　｜　</span>
+  </div>
+
+  <!-- 導航欄：搜尋 + 價格篩選 -->
+  <nav class="nav-bar">
+    <div class="nav-bar-inner">
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">🔍</span>
+        <input type="search" class="search-input" id="search-input" placeholder="搜尋您想喝的酒..." autocomplete="off">
+      </div>
+      <div class="price-filter-wrap">
+        <label for="price-filter">價格篩選</label>
+        <select class="price-select" id="price-filter">
+          <option value="all">全部價格</option>
+          <option value="under500">500元以下</option>
+          <option value="500-1500">500-1500元</option>
+          <option value="1500-3000">1500-3000元</option>
+          <option value="over3000">3000元以上</option>
+        </select>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 主內容 -->
+  <div class="main-content">
+    <header>
+      <h1>酒水叫貨平台</h1>
+      <p>精選酒品 · 快速配送</p>
+    </header>
+
+    <section class="products" id="products-container">
+      <div class="no-results" id="no-results">
+        <div class="no-results-icon">🍷</div>
+        <h3>查無此酒</h3>
+        <p>目前沒有符合條件的商品，試試調整搜尋關鍵字或價格篩選</p>
+      </div>
+      <div class="product-card" data-product-name="蘇格蘭威士忌" data-product-price="2500">
+        <img class="product-image" src="https://images.unsplash.com/photo-1569529465841-dfecdab7503b?w=600&q=80" alt="蘇格蘭威士忌">
+        <div class="card-body">
+          <h3>蘇格蘭威士忌</h3>
+          <p class="price">$2,500</p>
+          <button class="add-to-cart" data-name="蘇格蘭威士忌" data-price="2500">加入購物車</button>
+        </div>
+      </div>
+
+      <div class="product-card" data-product-name="波爾多紅酒" data-product-price="1200">
+        <img class="product-image" src="https://images.unsplash.com/photo-1510812431401-41d2bd2722f3?w=600&q=80" alt="波爾多紅酒">
+        <div class="card-body">
+          <h3>波爾多紅酒</h3>
+          <p class="price">$1,200</p>
+          <button class="add-to-cart" data-name="波爾多紅酒" data-price="1200">加入購物車</button>
+        </div>
+      </div>
+
+      <div class="product-card" data-product-name="精釀啤酒組" data-product-price="600">
+        <img class="product-image" src="https://images.unsplash.com/photo-1535958636474-b021ee887b13?w=600&q=80" alt="精釀啤酒組">
+        <div class="card-body">
+          <h3>精釀啤酒組</h3>
+          <p class="price">$600</p>
+          <button class="add-to-cart" data-name="精釀啤酒組" data-price="600">加入購物車</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 動態地圖區塊 -->
+    <section class="delivery-map-section">
+      <div class="delivery-map-card">
+        <div class="delivery-map-header">
+          <span class="status-dot"></span>
+          <h3>即時配送狀態</h3>
+        </div>
+        <div class="delivery-map-canvas">
+          <div class="map-roads"></div>
+          <div class="map-route-line"></div>
+          <div class="map-delivery-icon">🛵</div>
+          <div class="map-marker">🍷</div>
+        </div>
+        <div class="delivery-map-status">
+          <span>📍</span>
+          <span>外送員正前往酒專中</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 購物車提示 Toast -->
+  <div class="cart-toast" id="cart-toast"></div>
+
+  <!-- 法規警語 -->
+  <div class="legal-warning">
+    禁止酒駕，找代駕保平安
+  </div>
+
+  <script>
+    // ========== API 金鑰配置（模擬後端結構）==========
+    // 目前為靜態 HTML，以下變數在瀏覽器中為空字串。
+    // 未來串接方式：
+    // 1. Node.js 後端：在 .env 設定 GOOGLE_MAPS_API_KEY、UNSPLASH_ACCESS_KEY，透過 API 路由轉發金鑰
+    // 2. Vite：使用 import.meta.env.VITE_GOOGLE_MAPS_API_KEY，建置時從 .env 注入
+    // 3. 重要：金鑰勿直接寫在前端程式碼，應由後端 proxy 或建置時注入
+    const CONFIG = {
+      GOOGLE_MAPS_API_KEY: (typeof process !== 'undefined' && process.env?.GOOGLE_MAPS_API_KEY) || '',
+      UNSPLASH_ACCESS_KEY: (typeof process !== 'undefined' && process.env?.UNSPLASH_ACCESS_KEY) || '',
+    };
+
+    // ========== 年齡驗證（強化版）==========
+    const AGE_BLOCK_KEY = 'ageBlocked';
+    const AGE_ATTEMPTS_KEY = 'ageVerifyAttempts';
+    const MAX_ATTEMPTS = 3;
+    const BLOCK_DURATION_MS = 3 * 60 * 1000; // 3 分鐘（連續錯誤 3 次後）
+    const overlay = document.getElementById('age-verify-overlay');
+    const ageYes = document.getElementById('age-yes');
+    const ageNo = document.getElementById('age-no');
+    const dobInput = document.getElementById('dob-input');
+    const legalCheckbox = document.getElementById('age-legal-check');
+    const ageVerifyError = document.getElementById('age-verify-error');
+    const ageVerifyUnder18 = document.getElementById('age-verify-under18');
+    const ageRetryBtn = document.getElementById('age-retry-btn');
+
+    // 設定出生日期上限為今日
+    const today = new Date();
+    dobInput.max = today.toISOString().split('T')[0];
+
+    function getBrowserInfo() {
+      return {
+        userAgent: navigator.userAgent,
+        screenWidth: screen.width,
+        screenHeight: screen.height,
+        language: navigator.language,
+        platform: navigator.platform,
+        timestamp: new Date().toISOString()
+      };
+    }
+
+    function blockAndRedirect(reason) {
+      try {
+        const blockedUntil = Date.now() + BLOCK_DURATION_MS;
+        const record = {
+          blocked: true,
+          blockedUntil: blockedUntil,
+          reason: reason,
+          browserInfo: getBrowserInfo()
+        };
+        localStorage.setItem(AGE_BLOCK_KEY, JSON.stringify(record));
+      } catch (e) {}
+      window.location.href = 'https://www.google.com';
+    }
+
+    function getAttemptCount() {
+      try {
+        const v = sessionStorage.getItem(AGE_ATTEMPTS_KEY);
+        return v ? parseInt(v, 10) : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function setAttemptCount(n) {
+      try {
+        sessionStorage.setItem(AGE_ATTEMPTS_KEY, String(n));
+      } catch (e) {}
+    }
+
+    function resetAttempts() {
+      setAttemptCount(0);
+    }
+
+    function isBlocked() {
+      try {
+        const data = localStorage.getItem(AGE_BLOCK_KEY);
+        if (!data) return false;
+        const record = JSON.parse(data);
+        if (!record.blocked) return false;
+        if (!record.blockedUntil) {
+          localStorage.removeItem(AGE_BLOCK_KEY);
+          return false;
+        }
+        if (Date.now() >= record.blockedUntil) {
+          localStorage.removeItem(AGE_BLOCK_KEY);
+          return false;
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function calcAge(birthDate) {
+      const today = new Date();
+      const birth = new Date(birthDate);
+      let age = today.getFullYear() - birth.getFullYear();
+      const m = today.getMonth() - birth.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+      return age;
+    }
+
+    function showAgeError(msg) {
+      ageVerifyUnder18.classList.remove('show');
+      ageVerifyError.textContent = msg;
+      ageVerifyError.classList.add('show');
+    }
+
+    function showUnder18Message() {
+      ageVerifyError.classList.remove('show');
+      ageVerifyUnder18.classList.add('show');
+    }
+
+    function hideAgeError() {
+      ageVerifyError.classList.remove('show');
+      ageVerifyUnder18.classList.remove('show');
+    }
+
+    function unlockContent() {
+      overlay.classList.add('hidden');
+      document.body.classList.remove('age-gate-active');
+      document.documentElement.classList.remove('age-gate-active');
+      sessionStorage.setItem('ageVerified', 'true');
+    }
+
+    function lockContent() {
+      document.body.classList.add('age-gate-active');
+      document.documentElement.classList.add('age-gate-active');
+    }
+
+    // 頁面載入：檢查是否曾被禁止訪問（僅跳轉，不覆寫記錄）
+    if (isBlocked()) {
+      window.location.replace('https://www.google.com');
+    } else {
+
+    ageYes.addEventListener('click', function() {
+      hideAgeError();
+
+      const dob = dobInput.value.trim();
+      if (!dob) {
+        showAgeError('請輸入出生年月日');
+        return;
+      }
+
+      const age = calcAge(dob);
+      if (age < 18) {
+        const attempts = getAttemptCount() + 1;
+        setAttemptCount(attempts);
+
+        if (attempts >= MAX_ATTEMPTS) {
+          blockAndRedirect('too_many_attempts');
+          return;
+        }
+
+        showUnder18Message();
+        return;
+      }
+
+      if (!legalCheckbox.checked) {
+        showAgeError('請勾選同意遵守酒後不開車之法規，並願意在收貨時出示證件');
+        return;
+      }
+
+      resetAttempts();
+      unlockContent();
+    });
+
+    ageRetryBtn.addEventListener('click', function() {
+      hideAgeError();
+      dobInput.value = '';
+      dobInput.focus();
+    });
+
+    ageNo.addEventListener('click', function() {
+      window.location.href = 'https://www.google.com';
+    });
+
+    // 檢查是否已驗證過（同一分頁）
+    if (sessionStorage.getItem('ageVerified') === 'true') {
+      overlay.classList.add('hidden');
+      document.body.classList.remove('age-gate-active');
+      document.documentElement.classList.remove('age-gate-active');
+    } else {
+      lockContent();
+    }
+
+    } // end !isBlocked
+
+    // 即時篩選（搜尋 + 價格）
+    const searchInput = document.getElementById('search-input');
+    const priceFilter = document.getElementById('price-filter');
+    const productCards = document.querySelectorAll('.product-card[data-product-name]');
+    const noResults = document.getElementById('no-results');
+
+    function matchPriceRange(price, range) {
+      const p = parseInt(price, 10) || 0;
+      switch (range) {
+        case 'under500': return p < 500;
+        case '500-1500': return p >= 500 && p <= 1500;
+        case '1500-3000': return p > 1500 && p <= 3000;
+        case 'over3000': return p > 3000;
+        default: return true;
+      }
+    }
+
+    function applyFilters() {
+      const keyword = searchInput.value.trim().toLowerCase();
+      const priceRange = priceFilter.value;
+      let visibleCount = 0;
+
+      productCards.forEach(card => {
+        const name = (card.dataset.productName || '').toLowerCase();
+        const price = card.dataset.productPrice || '0';
+        const nameMatch = !keyword || name.includes(keyword);
+        const priceMatch = matchPriceRange(price, priceRange);
+        const match = nameMatch && priceMatch;
+
+        card.classList.toggle('hidden-by-filter', !match);
+        if (match) visibleCount++;
+      });
+
+      noResults.classList.toggle('show', visibleCount === 0);
+    }
+
+    searchInput.addEventListener('input', applyFilters);
+    priceFilter.addEventListener('change', applyFilters);
+
+    // ========== 購物車邏輯 ==========
+    let cart = [];
+    const cartToast = document.getElementById('cart-toast');
+    const cartTrigger = document.getElementById('cart-trigger');
+    const cartCountEl = document.getElementById('cart-count');
+    const cartOverlay = document.getElementById('cart-overlay');
+    const cartList = document.getElementById('cart-list');
+    const cartTotalAmount = document.getElementById('cart-total-amount');
+    const cartSubmit = document.getElementById('cart-submit');
+    const cartClose = document.getElementById('cart-close');
+    const orderProgressOverlay = document.getElementById('order-progress-overlay');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+
+    function getCartTotalQty() {
+      return cart.reduce((sum, item) => sum + item.qty, 0);
+    }
+
+    function getCartTotalPrice() {
+      return cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+    }
+
+    function updateCartUI() {
+      const totalQty = getCartTotalQty();
+      cartCountEl.textContent = totalQty;
+      cartCountEl.classList.toggle('show', totalQty > 0);
+      cartSubmit.disabled = totalQty === 0;
+
+      if (totalQty > 0) {
+        cartTotalAmount.textContent = '$' + getCartTotalPrice().toLocaleString();
+      }
+    }
+
+    function renderCartList() {
+      if (cart.length === 0) {
+        cartList.innerHTML = '<div class="cart-empty">購物車是空的<br>快去加入想喝的酒吧！</div>';
+        return;
+      }
+
+      cartList.innerHTML = cart.map(item => `
+        <div class="cart-item">
+          <div class="cart-item-info">
+            <h4>${item.name}</h4>
+            <div class="qty-price">${item.qty} 件 × $${item.price.toLocaleString()}</div>
+          </div>
+          <div class="cart-item-subtotal">$${(item.price * item.qty).toLocaleString()}</div>
+        </div>
+      `).join('');
+    }
+
+    function openCart() {
+      renderCartList();
+      updateCartUI();
+      cartOverlay.classList.add('show');
+    }
+
+    function closeCart() {
+      cartOverlay.classList.remove('show');
+    }
+
+    cartTrigger.addEventListener('click', openCart);
+    cartClose.addEventListener('click', closeCart);
+    cartOverlay.addEventListener('click', function(e) {
+      if (e.target === cartOverlay) closeCart();
+    });
+
+    function addToCart(name, price) {
+      const existing = cart.find(item => item.name === name);
+      if (existing) {
+        existing.qty++;
+      } else {
+        cart.push({ name, price: parseInt(price, 10), qty: 1 });
+      }
+      updateCartUI();
+    }
+
+    function runOrderProgress() {
+      const orderProgressComplete = document.getElementById('order-progress-complete');
+      const orderIdDisplay = document.getElementById('order-id-display');
+      const orderId = 'ORD' + Date.now().toString().slice(-8);
+      orderIdDisplay.textContent = '訂單編號 #' + orderId;
+
+      orderProgressComplete.classList.remove('show');
+      orderProgressOverlay.classList.add('show');
+      const steps = orderProgressOverlay.querySelectorAll('.progress-step');
+
+      steps.forEach((s) => {
+        s.querySelector('.progress-step-dot').classList.remove('active', 'done');
+        s.querySelector('.progress-step-label').classList.remove('active', 'done');
+      });
+      progressBarFill.style.width = '0%';
+
+      const stages = [
+        { delay: 0, width: 0, activeStep: 0 },
+        { delay: 500, width: 25, activeStep: 0 },
+        { delay: 1200, width: 50, activeStep: 1 },
+        { delay: 2000, width: 75, activeStep: 2 },
+        { delay: 2800, width: 100, activeStep: 3 }
+      ];
+
+      stages.forEach((s) => {
+        setTimeout(() => {
+          progressBarFill.style.width = s.width + '%';
+          steps.forEach((step, j) => {
+            const dot = step.querySelector('.progress-step-dot');
+            const label = step.querySelector('.progress-step-label');
+            dot.classList.remove('active', 'done');
+            label.classList.remove('active', 'done');
+            if (j < s.activeStep) {
+              dot.classList.add('done');
+              label.classList.add('done');
+            } else if (j === s.activeStep) {
+              dot.classList.add('active');
+              label.classList.add('active');
+            }
+          });
+        }, s.delay);
+      });
+
+      setTimeout(() => {
+        steps.forEach(step => {
+          step.querySelector('.progress-step-dot').classList.add('done');
+          step.querySelector('.progress-step-label').classList.add('done');
+        });
+        orderProgressComplete.classList.add('show');
+      }, 3500);
+
+      setTimeout(() => {
+        orderProgressOverlay.classList.remove('show');
+        orderProgressComplete.classList.remove('show');
+        cart = [];
+        updateCartUI();
+        document.querySelectorAll('.add-to-cart').forEach(btn => {
+          btn.classList.remove('added');
+          btn.textContent = '加入購物車';
+        });
+        closeCart();
+        document.querySelector('.delivery-map-section')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 5500);
+    }
+
+    cartSubmit.addEventListener('click', function() {
+      if (cart.length === 0) return;
+      closeCart();
+      runOrderProgress();
+    });
+
+    document.querySelectorAll('.add-to-cart').forEach(btn => {
+      btn.addEventListener('click', function() {
+        const name = this.dataset.name;
+        const price = this.dataset.price;
+        addToCart(name, price);
+
+        this.classList.add('added');
+        this.textContent = '已加入購物車';
+
+        cartToast.textContent = `已將「${name}」加入購物車`;
+        cartToast.classList.add('show');
+        setTimeout(() => cartToast.classList.remove('show'), 2000);
+      });
+    });
+  </script>
+</body>
+</html>
